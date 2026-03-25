@@ -11,6 +11,7 @@ export class OrderController {
     return await this.orderService.createOrder(
       createOrderDTO.items,
       createOrderDTO.userId,
+      createOrderDTO.companyId,
     );
   }
 }

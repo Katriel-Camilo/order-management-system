@@ -17,4 +17,7 @@ export class CreateOrderDTO {
 
   @IsInt()
   userId: number;
+
+  @IsInt()
+  companyId: number;
 }

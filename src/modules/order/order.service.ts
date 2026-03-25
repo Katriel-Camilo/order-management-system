@@ -5,6 +5,13 @@ import { OrderStatus } from './types/order-status.type';
 import { DataSource } from 'typeorm';
 import { OrderItem } from './order-item.entity';
 import { InjectDataSource } from '@nestjs/typeorm';
+import {
+  BadRequestException,
+  InternalServerErrorException,
+  NotFoundException,
+} from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { Company } from '../company/company.entity';
 
 export class OrderService {
   constructor(@InjectDataSource() private dataSource: DataSource) {}
@@ -12,30 +19,39 @@ export class OrderService {
   async createOrder(
     items: Array<{ itemId: number; quantity: number }>,
     userId: number,
+    companyId: number,
   ) {
     return await this.dataSource.transaction(async (manager) => {
       if (items.length === 0) {
-        return null;
+        throw new BadRequestException('An order must have items.');
       }
 
       const user = await manager.findOne(User, { where: { userId } });
 
-      if (!user) return null;
+      if (!user) throw new NotFoundException(`User ${userId} not found.`);
+
+      const company = await manager.findOne(Company, { where: { companyId } });
+
+      if (!company)
+        throw new NotFoundException(`Company ${companyId} not found.`);
 
       const order = new Order();
       order.status = OrderStatus.Pendent;
       order.user = user;
+      order.company = company;
 
-      let ammount = 0;
+      let amount = 0;
 
       const orderItemArray: Array<OrderItem> = [];
 
       for (const item of items) {
         const newItem = await manager.findOne(Item, {
-          where: { itemId: item.itemId },
+          where: { itemId: item.itemId, company: { companyId: companyId } },
+          relations: { company: true },
         });
 
-        if (!newItem) throw new Error(`Item #${item.itemId} not found`);
+        if (!newItem)
+          throw new NotFoundException(`Item #${item.itemId} not found`);
 
         const newOrderItem = new OrderItem();
         newOrderItem.item = newItem;
@@ -43,11 +59,10 @@ export class OrderService {
         newOrderItem.quantity = item.quantity;
         orderItemArray.push(newOrderItem);
 
-        ammount = ammount + newOrderItem.unit_price * newOrderItem.quantity;
+        amount = amount + newOrderItem.unit_price * newOrderItem.quantity;
       }
 
-      order.ammount = ammount;
-      order.status = OrderStatus.Pendent;
+      order.amount = amount;
 
       const newOrder = await manager.save(order);
 
@@ -59,22 +74,29 @@ export class OrderService {
       const result = await manager.findOne(Order, {
         where: { orderId: newOrder.orderId },
         relations: {
-          orderItens: { item: true },
+          orderItems: { item: true },
           user: true,
         },
       });
 
-      if (!result) return null;
+      if (!result)
+        throw new InternalServerErrorException(
+          'Unable to retrieve new order. Rolling back.',
+        );
 
       return {
         orderId: result.orderId,
-        ammount: result.ammount,
+        amount: result.amount,
         user: { username: result.user.username },
-        items: result.orderItens.map((oi) => ({
+        items: result.orderItems.map((oi) => ({
           itemId: oi.item.itemId,
           quantity: oi.quantity,
           unit_price: oi.unit_price,
         })),
+        company: {
+          companyId: company.companyId,
+          companyName: company.companyName,
+        },
       };
     });
   }

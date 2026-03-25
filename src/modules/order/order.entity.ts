@@ -1,5 +1,6 @@
 ﻿import {
   Column,
+  CreateDateColumn,
   Entity,
   JoinColumn,
   ManyToOne,
@@ -9,6 +10,7 @@
 import { User } from '../user/user.entity';
 import { OrderItem } from './order-item.entity';
 import { OrderStatus } from './types/order-status.type';
+import { Company } from '../company/company.entity';
 
 @Entity('ORDER')
 export class Order {
@@ -19,12 +21,19 @@ export class Order {
   status: OrderStatus;
 
   @Column({ name: 'ammount', type: 'integer', nullable: false })
-  ammount: number;
+  amount: number;
+
+  @CreateDateColumn({ type: 'text' })
+  createdAt: Date;
 
   @ManyToOne(() => User, { nullable: false })
   user: User;
 
   @OneToMany(() => OrderItem, (orderItem) => orderItem.order)
-  @JoinColumn({ name: 'userId' })
-  orderItens: OrderItem[];
+  orderItems: OrderItem[];
+
+  //Por enquanto sem single tenant
+  @ManyToOne(() => Company, { nullable: false })
+  @JoinColumn({ name: 'companyId' })
+  company: Company;
 }
