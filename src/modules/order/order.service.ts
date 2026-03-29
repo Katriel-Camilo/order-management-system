@@ -8,9 +8,9 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import {
   BadRequestException,
   InternalServerErrorException,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Company } from '../company/company.entity';
 
 export class OrderService {
@@ -44,7 +44,11 @@ export class OrderService {
 
       const orderItemArray: Array<OrderItem> = [];
 
-      for (const item of items) {
+      const groupedItems = this.groupItemsById(items);
+
+      Logger.log(groupedItems);
+
+      for (const item of groupedItems) {
         const newItem = await manager.findOne(Item, {
           where: { itemId: item.itemId, company: { companyId: companyId } },
           relations: { company: true },
@@ -97,6 +101,22 @@ export class OrderService {
           companyId: company.companyId,
           companyName: company.companyName,
         },
+      };
+    });
+  }
+
+  private groupItemsById(
+    items: { itemId: number; quantity: number }[],
+  ): { itemId: number; quantity: number }[] {
+    const arrayMap = new Map<number, number>();
+    for (const { itemId, quantity } of items) {
+      Logger.log(arrayMap);
+      arrayMap.set(itemId, (arrayMap.get(itemId) ?? 0) + quantity);
+    }
+    return Array.from(arrayMap, ([itemId, quantity]) => {
+      return {
+        itemId,
+        quantity,
       };
     });
   }

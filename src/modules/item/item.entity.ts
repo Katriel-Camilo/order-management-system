@@ -13,7 +13,7 @@ export class Item {
   itemId: number;
 
   @Column({ name: 'name', unique: true, type: 'varchar', nullable: false })
-  username: string;
+  name: string;
 
   @Column({ name: 'price', type: 'integer', nullable: false, default: 0 })
   price: number;

@@ -18,8 +18,6 @@ export class AuthService {
     const payload = {
       userId: user.userId,
       username: user.username,
-      role: user.role,
-      companyId: user.company?.companyId,
     };
 
     return {

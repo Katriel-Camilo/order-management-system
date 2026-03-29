@@ -1,11 +1,5 @@
-﻿import {
-  Column,
-  Entity,
-  JoinColumn,
-  ManyToOne,
-  PrimaryGeneratedColumn,
-} from 'typeorm';
-import { UserRole } from './types/user-role.type';
+﻿import { Column, Entity, OneToMany, PrimaryGeneratedColumn } from 'typeorm';
+import { UserRoleCompany } from './user-role-company.entity';
 
 @Entity('USER')
 export class User {
@@ -18,11 +12,6 @@ export class User {
   @Column({ name: 'password', type: 'text', nullable: false })
   password: string;
 
-  @Column({
-    name: 'role',
-    type: 'text',
-    nullable: true,
-    default: false,
-  })
-  role: UserRole | null;
+  @OneToMany(() => UserRoleCompany, (userRoleCompany) => userRoleCompany.user)
+  userRolesPerCompany: UserRoleCompany[];
 }

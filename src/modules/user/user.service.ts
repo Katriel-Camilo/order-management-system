@@ -9,11 +9,14 @@ import {
   ConflictException,
   NotFoundException,
 } from '@nestjs/common';
+import { UserRoleCompany } from './user-role-company.entity';
 
 export class UserService {
   constructor(
     @InjectRepository(User) private userRepository: Repository<User>,
     @InjectRepository(Company) private companyRepository: Repository<Company>,
+    @InjectRepository(UserRoleCompany)
+    private userRoleCompany: Repository<UserRoleCompany>,
   ) {}
 
   private SALT_OR_ROUNDS = 10;
@@ -61,17 +64,24 @@ export class UserService {
         throw new NotFoundException(`Company ${companyId} not found`);
     }
 
-    if (role && [UserRole.Staff].includes(role) && !company)
+    if (role && !company)
       throw new BadRequestException(
         `Role ${role} needs to be linked to a company!`,
       );
 
     const newUser = new User();
     newUser.username = username;
-    newUser.role = role;
     newUser.password = await bcrypt.hash(password, this.SALT_OR_ROUNDS);
-    newUser.company = company;
 
-    return await this.userRepository.save(newUser);
+    const createdUser = await this.userRepository.save(newUser);
+
+    if (role && company) {
+      const newRoleUserCompany = new UserRoleCompany();
+      newRoleUserCompany.company = company;
+      newRoleUserCompany.user = createdUser;
+      await this.userRoleCompany.save(newRoleUserCompany);
+    }
+
+    return createdUser;
   }
 }

@@ -4,6 +4,7 @@ import { ItemModule } from './modules/item/item.module';
 import { OrderModule } from './modules/order/order.module';
 import { UserModule } from './modules/user/user.module';
 import { AuthModule } from './modules/auth/auth.module';
+import { SeedModule } from './modules/seed/seed.module';
 
 @Module({
   imports: [
@@ -17,6 +18,7 @@ import { AuthModule } from './modules/auth/auth.module';
     ItemModule,
     OrderModule,
     AuthModule,
+    SeedModule,
   ],
 })
 export class AppModule {}
