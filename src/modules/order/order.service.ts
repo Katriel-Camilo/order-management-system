@@ -8,27 +8,19 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import {
   BadRequestException,
   InternalServerErrorException,
-  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { Company } from '../company/company.entity';
+import ICreateOrder from './interfaces/create-order.interface';
 
 export class OrderService {
   constructor(@InjectDataSource() private dataSource: DataSource) {}
 
-  async createOrder(
-    items: Array<{ itemId: number; quantity: number }>,
-    userId: number,
-    companyId: number,
-  ) {
+  async createOrder({ items, userId, companyId }: ICreateOrder) {
     return await this.dataSource.transaction(async (manager) => {
       if (items.length === 0) {
         throw new BadRequestException('An order must have items.');
       }
-
-      const user = await manager.findOne(User, { where: { userId } });
-
-      if (!user) throw new NotFoundException(`User ${userId} not found.`);
 
       const company = await manager.findOne(Company, { where: { companyId } });
 
@@ -37,7 +29,7 @@ export class OrderService {
 
       const order = new Order();
       order.status = OrderStatus.Pendent;
-      order.user = user;
+      order.user = { userId } as User;
       order.company = company;
 
       let amount = 0;
@@ -45,8 +37,6 @@ export class OrderService {
       const orderItemArray: Array<OrderItem> = [];
 
       const groupedItems = this.groupItemsById(items);
-
-      Logger.log(groupedItems);
 
       for (const item of groupedItems) {
         const newItem = await manager.findOne(Item, {
@@ -110,7 +100,6 @@ export class OrderService {
   ): { itemId: number; quantity: number }[] {
     const arrayMap = new Map<number, number>();
     for (const { itemId, quantity } of items) {
-      Logger.log(arrayMap);
       arrayMap.set(itemId, (arrayMap.get(itemId) ?? 0) + quantity);
     }
     return Array.from(arrayMap, ([itemId, quantity]) => {

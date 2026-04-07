@@ -16,8 +16,5 @@ export class CreateOrderDTO {
   items: OrderItemDTO[];
 
   @IsInt()
-  userId: number;
-
-  @IsInt()
   companyId: number;
 }

@@ -2,7 +2,7 @@
 import { AuthService } from './auth.service';
 import LoginDTO from './dto/login.dto';
 import { RegisterDTO } from './dto/register.dto';
-import ResponseDTO from 'src/common/dto/response.dto';
+import ResponseDTO from 'src/common/dtos/response.dto';
 
 @Controller('auth')
 export default class AuthController {

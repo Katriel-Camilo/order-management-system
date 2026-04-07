@@ -8,8 +8,5 @@ export class CreateItemDTO {
   price: number;
 
   @IsInt()
-  userId: number;
-
-  @IsInt()
   companyId: number;
 }

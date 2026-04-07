@@ -10,6 +10,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { UserRoleCompany } from './user-role-company.entity';
+import GetUserDTO from './dto/get-user.dto';
 
 export class UserService {
   constructor(
@@ -83,5 +84,11 @@ export class UserService {
     }
 
     return createdUser;
+  }
+
+  async getUser(userId: number): Promise<GetUserDTO | null> {
+    const user = await this.userRepository.findOne({ where: { userId } });
+
+    return { username: user?.username ?? null };
   }
 }

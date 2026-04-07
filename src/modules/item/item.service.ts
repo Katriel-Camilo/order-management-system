@@ -5,7 +5,7 @@ import { Company } from '../company/company.entity';
 import { User } from '../user/user.entity';
 import { NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { UserRole } from '../user/types/user-role.type';
-import { CreateItemDTO } from './dtos/create-item.dto';
+import ICreateItem from './interface/create-item.interface';
 
 export class ItemService {
   constructor(
@@ -14,12 +14,14 @@ export class ItemService {
     @InjectRepository(User) private userRepository: Repository<User>,
   ) {}
 
-  async createItem({ name, price, companyId, userId }: CreateItemDTO) {
-    //Validar itemName e itemPrice
-
+  async createItem({ name, price, companyId, userId }: ICreateItem) {
     const user = await this.userRepository.findOne({
       where: { userId: userId },
-      relations: { userRolesPerCompany: true },
+      relations: {
+        userRolesPerCompany: {
+          company: true,
+        },
+      },
     });
 
     if (!user) throw new NotFoundException("User don't exists");

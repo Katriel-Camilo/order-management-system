@@ -2,9 +2,12 @@
   Column,
   CreateDateColumn,
   Entity,
+  JoinColumn,
+  ManyToOne,
   PrimaryGeneratedColumn,
 } from 'typeorm';
 import { OrderStatus } from '../order/types/order-status.type';
+import { User } from '../user/user.entity';
 
 @Entity('ORDER_LOG')
 export class OrderLog {
@@ -19,6 +22,10 @@ export class OrderLog {
 
   @Column({ name: 'newStatus', type: 'text', nullable: false })
   newStatus: OrderStatus;
+
+  @ManyToOne(() => User)
+  @JoinColumn({ name: 'operatorId' })
+  operator: User;
 
   @CreateDateColumn({ type: 'text' })
   createdAt: Date;

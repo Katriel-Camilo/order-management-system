@@ -1,18 +1,17 @@
 ﻿import { ConflictException, Injectable } from '@nestjs/common';
-import CreateCompanyDTO from './dto/create-company.dto';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Company } from './company.entity';
 import { Repository } from 'typeorm';
 import { User } from '../user/user.entity';
+import ICreateCompany from './interface/create-company.interface';
 
 @Injectable()
 export default class CompanyService {
   constructor(
     @InjectRepository(Company) private companyRepository: Repository<Company>,
-    @InjectRepository(User) private userRepository: Repository<User>,
   ) {}
 
-  async createCompany(company: CreateCompanyDTO, token: string) {
+  async createCompany(company: ICreateCompany) {
     const existingCompany = await this.companyRepository.exists({
       where: { companyName: company.name },
     });
@@ -24,7 +23,8 @@ export default class CompanyService {
 
     const newCompany = new Company();
     newCompany.companyName = company.name;
+    newCompany.owner = { userId: company.userId } as User;
 
-    return await this.companyRepository.insert(newCompany);
+    return await this.companyRepository.save(newCompany);
   }
 }
