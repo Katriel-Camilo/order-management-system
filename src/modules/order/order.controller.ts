@@ -3,6 +3,7 @@ import { CreateOrderDTO } from './dtos/create-order.dto';
 import { OrderService } from './order.service';
 import { JWTAuthGuard } from '../auth/auth.guard';
 import type IRequest from 'src/common/interface/request.type';
+import { ChangeOrderStatusDTO } from './dtos/change-order-status.dto';
 
 @Controller('orders')
 export class OrderController {
@@ -18,5 +19,18 @@ export class OrderController {
       ...createOrderDTO,
       userId: req.userId,
     });
+  }
+
+  @Post()
+  @UseGuards(JWTAuthGuard)
+  async changeOrderStatus(
+    @Req() req: IRequest,
+    @Body() changeOrderStatusDTO: ChangeOrderStatusDTO,
+  ) {
+    return await this.orderService.changeOrderStatus(
+      changeOrderStatusDTO.orderId,
+      changeOrderStatusDTO.orderStatus,
+      req.userId,
+    );
   }
 }

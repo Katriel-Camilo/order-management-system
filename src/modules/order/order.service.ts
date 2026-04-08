@@ -7,6 +7,7 @@ import { OrderItem } from './order-item.entity';
 import { InjectDataSource } from '@nestjs/typeorm';
 import {
   BadRequestException,
+  ForbiddenException,
   InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
@@ -15,6 +16,27 @@ import ICreateOrder from './interfaces/create-order.interface';
 
 export class OrderService {
   constructor(@InjectDataSource() private dataSource: DataSource) {}
+
+  ORDER_STATUS_TRANSITION_PERMISSIONS: Record<
+    OrderStatus,
+    Partial<Record<OrderStatus, Array<'STORE' | 'CLIENT'>>>
+  > = {
+    [OrderStatus.PENDING]: {
+      [OrderStatus.PREPARING]: ['STORE'],
+      [OrderStatus.CANCELED]: ['CLIENT', 'STORE'],
+    },
+    [OrderStatus.PREPARING]: {
+      [OrderStatus.ON_DELIVERY]: ['STORE'],
+      [OrderStatus.CANCELED]: ['STORE'],
+    },
+    [OrderStatus.ON_DELIVERY]: {
+      [OrderStatus.FINISHED]: ['STORE'],
+      [OrderStatus.CANCELED]: ['STORE'],
+    },
+    [OrderStatus.FINISHED]: {},
+    [OrderStatus.CANCELED]: {},
+    [OrderStatus.EXPIRED]: {},
+  };
 
   async createOrder({ items, userId, companyId }: ICreateOrder) {
     return await this.dataSource.transaction(async (manager) => {
@@ -28,7 +50,7 @@ export class OrderService {
         throw new NotFoundException(`Company ${companyId} not found.`);
 
       const order = new Order();
-      order.status = OrderStatus.Pendent;
+      order.status = OrderStatus.PENDING;
       order.user = { userId } as User;
       order.company = company;
 
@@ -108,5 +130,77 @@ export class OrderService {
         quantity,
       };
     });
+  }
+
+  private getOrderActor(order: Order, user: User): 'CLIENT' | 'STORE' {
+    if (order.user.userId === user.userId) return 'CLIENT';
+
+    const isEmployee = user.userRolesPerCompany.some((userRoleCompany) => {
+      return userRoleCompany.company.companyId === order.company.companyId;
+    });
+
+    if (isEmployee) return 'STORE';
+
+    throw new ForbiddenException(
+      `User ${user.userId} does not have access to the order`,
+    );
+  }
+
+  private isUserAllowedToPerformStatusTransition(
+    order: Order,
+    user: User,
+    currentStatus: OrderStatus,
+    newStatus: OrderStatus,
+  ) {
+    const orderActor = this.getOrderActor(order, user);
+
+    return (
+      this.ORDER_STATUS_TRANSITION_PERMISSIONS[currentStatus][
+        newStatus
+      ]?.includes(orderActor) ?? false
+    );
+  }
+
+  async changeOrderStatus(
+    orderId: number,
+    newStatus: OrderStatus,
+    userId: number,
+  ) {
+    const order = await this.dataSource.manager.findOne(Order, {
+      where: { orderId },
+      relations: {
+        user: true,
+        company: true,
+      },
+    });
+
+    if (!order) throw new NotFoundException(`Order #${orderId} not found.`);
+
+    const currentStatus = order.status;
+
+    const user = await this.dataSource.manager.findOne(User, {
+      where: { userId },
+      relations: {
+        userRolesPerCompany: true,
+      },
+    });
+
+    if (!user) throw new NotFoundException(`User #${userId} not found.`);
+
+    if (
+      !this.isUserAllowedToPerformStatusTransition(
+        order,
+        user,
+        currentStatus,
+        newStatus,
+      )
+    )
+      throw new ForbiddenException(
+        'You are not allowed to change this order status.',
+      );
+
+    order.status = newStatus;
+
+    await this.dataSource.manager.save(order);
   }
 }
