@@ -12,6 +12,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Company } from '../company/company.entity';
+import IOrder from './interfaces/order.interface';
 import ICreateOrder from './interfaces/create-order.interface';
 
 export class OrderService {
@@ -38,7 +39,11 @@ export class OrderService {
     [OrderStatus.EXPIRED]: {},
   };
 
-  async createOrder({ items, userId, companyId }: ICreateOrder) {
+  async createOrder({
+    items,
+    userId,
+    companyId,
+  }: ICreateOrder): Promise<IOrder> {
     return await this.dataSource.transaction(async (manager) => {
       if (items.length === 0) {
         throw new BadRequestException('An order must have items.');
@@ -103,18 +108,60 @@ export class OrderService {
       return {
         orderId: result.orderId,
         amount: result.amount,
-        user: { username: result.user.username },
+        status: result.status,
+        username: result.user.username,
         items: result.orderItems.map((oi) => ({
           itemId: oi.item.itemId,
           quantity: oi.quantity,
           unit_price: oi.unit_price,
         })),
-        company: {
-          companyId: company.companyId,
-          companyName: company.companyName,
-        },
+        companyName: company.companyName,
       };
     });
+  }
+
+  async getOrder(orderId: number, userId: number): Promise<IOrder> {
+    const order = await this.dataSource.manager.findOne(Order, {
+      where: {
+        orderId,
+      },
+      relations: { orderItems: { item: true }, company: true, user: true },
+      loadEagerRelations: true,
+    });
+
+    if (!order) throw new NotFoundException(`Order #${orderId} not found`);
+
+    //Se usuário for staff ou cliente da order, permitir acesso
+    const user = await this.dataSource.manager.findOne(User, {
+      where: {
+        userId,
+      },
+      relations: { userRolesPerCompany: { company: true } },
+      loadEagerRelations: true,
+    });
+
+    if (!user) throw new NotFoundException(`User #${userId} not found`);
+
+    if (
+      user.userId != order.user.userId &&
+      !user.userRolesPerCompany.some(
+        (r) => r.company.companyId === order.company.companyId,
+      )
+    )
+      throw new ForbiddenException('Not allowed.');
+
+    return {
+      orderId: order.orderId,
+      amount: order.amount,
+      status: order.status,
+      username: order.user.username,
+      items: order.orderItems.map((oi) => ({
+        itemId: oi.item.itemId,
+        quantity: oi.quantity,
+        unit_price: oi.unit_price,
+      })),
+      companyName: order.company.companyName,
+    };
   }
 
   private groupItemsById(
@@ -153,7 +200,7 @@ export class OrderService {
     newStatus: OrderStatus,
   ) {
     const orderActor = this.getOrderActor(order, user);
-
+    //Se não houver o status, retorna false também
     return (
       this.ORDER_STATUS_TRANSITION_PERMISSIONS[currentStatus][
         newStatus

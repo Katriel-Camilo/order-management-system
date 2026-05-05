@@ -13,7 +13,7 @@ export class ItemController {
   async createItem(@Req() req: IRequest, @Body() createItemDTO: CreateItemDTO) {
     return await this.itemService.createItem({
       ...createItemDTO,
-      userId: req.userId,
+      userId: req.user.userId,
     });
   }
 }

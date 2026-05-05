@@ -1,4 +1,12 @@
-﻿import { Body, Controller, Post, Req, UseGuards } from '@nestjs/common';
+﻿import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Post,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
 import { CreateOrderDTO } from './dtos/create-order.dto';
 import { OrderService } from './order.service';
 import { JWTAuthGuard } from '../auth/auth.guard';
@@ -15,13 +23,14 @@ export class OrderController {
     @Req() req: IRequest,
     @Body() createOrderDTO: CreateOrderDTO,
   ) {
+    console.log(req.user.userId);
     return await this.orderService.createOrder({
       ...createOrderDTO,
-      userId: req.userId,
+      userId: req.user.userId,
     });
   }
 
-  @Post()
+  @Post('change-order-status')
   @UseGuards(JWTAuthGuard)
   async changeOrderStatus(
     @Req() req: IRequest,
@@ -30,7 +39,13 @@ export class OrderController {
     return await this.orderService.changeOrderStatus(
       changeOrderStatusDTO.orderId,
       changeOrderStatusDTO.orderStatus,
-      req.userId,
+      req.user.userId,
     );
+  }
+
+  @Get(':id')
+  @UseGuards(JWTAuthGuard)
+  async getOrder(@Req() req: IRequest, @Param('id') id: number) {
+    return await this.orderService.getOrder(id, req.user.userId);
   }
 }

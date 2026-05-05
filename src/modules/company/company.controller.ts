@@ -10,13 +10,13 @@ export class CompanyController {
 
   @Post()
   @UseGuards(JWTAuthGuard)
-  async createItem(
+  async createCompany(
     @Req() req: IRequest,
     @Body() createCompanyDTO: CreateCompanyDTO,
   ) {
     return await this.companyService.createCompany({
       ...createCompanyDTO,
-      userId: req.userId,
+      userId: req.user.userId,
     });
   }
 }
